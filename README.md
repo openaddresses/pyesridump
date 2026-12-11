@@ -87,7 +87,7 @@ pipenv shell
 Your changes to the code will be reflected when you run the `esri2geojson` command from within the virtual environment. You can also run (and add) tests to check that your changes didn't break anything:
 
 ```
-nosetests
+pytest
 ```
 
 ## See Also

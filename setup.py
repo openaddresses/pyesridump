@@ -17,9 +17,9 @@ setup(
     url='https://github.com/openaddresses/pyesridump',
     license='MIT',
     packages=find_packages(exclude=('tests', 'docs')),
+    python_requires='>=3.10',
     install_requires=[
         'requests',
-        'six',
     ],
     entry_points={
         'console_scripts': ['esri2geojson=esridump.cli:main'],

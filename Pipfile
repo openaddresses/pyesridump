@@ -1,5 +1,5 @@
 [[source]]
-url = "https://pypi.python.org/simple"
+url = "https://pypi.org/simple"
 verify_ssl = true
 name = "pypi"
 
@@ -8,10 +8,7 @@ requests = "*"
 esridump = {editable = true, path = "."}
 
 [dev-packages]
-mock = "*"
 responses = "*"
-cookies = "*"
-bumpversion = "*"
-nose = "*"
-"autopep8" = "*"
 pytest = "*"
+autopep8 = "*"
+bump-my-version = "*"

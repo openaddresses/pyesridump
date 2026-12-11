@@ -1,28 +1,29 @@
-Deploying
+Releasing
 =========
 
-0. Make sure you've merged all the pull requests you care to include in this release and ensure you're on the `master` branch.
+0. Make sure you've merged all the pull requests you care to include in this release and that you're on an up-to-date `master` branch.
 
     ```
     git checkout master
+    git pull
     ```
 
-1. Use `bumpversion` to increment the version number. This will generate a tag and a commit.
+1. Use `bump-my-version` (installed by `pipenv install --dev`) to increment the version number. This makes a commit and a tag.
 
     ```
-    bumpversion minor
+    pipenv run bump-my-version bump minor
     ```
 
-2. Push the tag and commit to GitHub so everyone can see it.
+2. Push the commit and the tag to GitHub.
 
     ```
-    git push origin master
+    git push origin master --tags
     ```
 
-3. Pushing the tag will trigger a GitHub Action process that will send the tag to pypi.
+3. Create a GitHub release from the new tag. Publishing the release triggers the GitHub Action that uploads the package to PyPI.
 
     ```
-    git push --tags
+    gh release create v$(python setup.py --version) --generate-notes
     ```
 
 4. Done!
