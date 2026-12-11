@@ -71,6 +71,14 @@ def _parse_args(args):
         type=int,
         default=30,
         help="HTTP timeout in seconds, default 30")
+    parser.add_argument("--pause-seconds",
+        type=float,
+        default=10,
+        help="Seconds to pause every --requests-to-pause requests to go easy on the server, default 10")
+    parser.add_argument("--requests-to-pause",
+        type=int,
+        default=5,
+        help="Number of requests to make between pauses, default 5")
     parser.add_argument("-m", "--max-page-size",
         type=int,
         default=1000,
@@ -115,6 +123,8 @@ def main():
         request_geometry=args.request_geometry,
         proxy=args.proxy,
         timeout=args.timeout,
+        pause_seconds=args.pause_seconds,
+        requests_to_pause=args.requests_to_pause,
         max_page_size=args.max_page_size,
         parent_logger=logger,
         paginate_oid=args.paginate_oid,
