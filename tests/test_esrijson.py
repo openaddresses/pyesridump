@@ -94,6 +94,30 @@ class TestGeoJsonPointConversion(TestEsriJsonToGeoJson):
             }
         )
 
+    def test_nan_point(self):
+        self.assertEsriJsonBecomesGeoJson(
+            {"geometry": {"x": float('nan'), "y": float('nan')}},
+            {"type": "Feature", "properties": None, "geometry": None}
+        )
+
+    def test_point_at_zero(self):
+        self.assertEsriJsonBecomesGeoJson(
+            {"geometry": {"x": 0, "y": 51.5}},
+            {"type": "Feature", "properties": None, "geometry": {"type": "Point", "coordinates": [0, 51.5]}}
+        )
+
+    def test_multipoint_skips_nan_points(self):
+        self.assertEsriJsonBecomesGeoJson(
+            {"geometry": {"points": [[float('nan'), float('nan')], [-77.1, 38.9]]}},
+            {"type": "Feature", "properties": None, "geometry": {"type": "Point", "coordinates": [-77.1, 38.9]}}
+        )
+
+    def test_multipoint_all_nan(self):
+        self.assertEsriJsonBecomesGeoJson(
+            {"geometry": {"points": [[float('nan'), float('nan')]]}},
+            {"type": "Feature", "properties": None, "geometry": None}
+        )
+
 
 class TestGeoJsonLinestringConversion(TestEsriJsonToGeoJson):
     def test_linestring(self):
