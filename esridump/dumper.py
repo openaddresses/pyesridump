@@ -17,7 +17,8 @@ class EsriDumper(object):
                  start_with=None, geometry_precision=None,
                  paginate_oid=False, max_page_size=None,
                  pause_seconds=10, requests_to_pause=5,
-                 num_of_retry=5, output_format='geojson'):
+                 num_of_retry=5, output_format='geojson',
+                 oid_density_limit=1.25):
         self._layer_url = url
         self._query_params = extra_query_args or {}
         self._headers = extra_headers or {}
@@ -30,6 +31,7 @@ class EsriDumper(object):
         self._precision = geometry_precision or 7
         self._paginate_oid = paginate_oid
         self._max_page_size = max_page_size or 1000
+        self._oid_density_limit = oid_density_limit
 
         self._pause_seconds = pause_seconds
         self._requests_to_pause = requests_to_pause
@@ -247,6 +249,28 @@ class EsriDumper(object):
 
         return (int(min_value), int(max_value))
 
+    def _dense_oid_range(self, metadata, oid_field_name, row_count):
+        if not self._oid_density_limit or self._startWith:
+            return None
+
+        if not oid_field_name or not metadata.get('supportsStatistics'):
+            return None
+
+        try:
+            (oid_min, oid_max) = self._get_layer_min_max(oid_field_name)
+        except Exception as e:
+            self._logger.info("Could not get the OID range (%s), keeping resultOffset paging", e)
+            return None
+
+        oid_span = oid_max - oid_min + 1
+        if oid_span > self._oid_density_limit * row_count:
+            self._logger.info(
+                "OIDs too sparse to page by OID range (span %s for %s rows), keeping resultOffset paging",
+                oid_span, row_count)
+            return None
+
+        return (oid_min, oid_max)
+
     def _get_layer_oids(self):
         query_args = self._build_query_args({
             'where': '1=1',  # So we get everything
@@ -351,8 +375,20 @@ class EsriDumper(object):
 
         page_args = []
 
-        if not self._paginate_oid and row_count is not None and (metadata.get('supportsPagination') or
-                                                                 (metadata.get('advancedQueryCapabilities') and metadata['advancedQueryCapabilities']['supportsPagination'])):
+        oid_field_name = self._find_oid_field_name(metadata)
+        supports_pagination = row_count is not None and bool(
+            metadata.get('supportsPagination') or
+            (metadata.get('advancedQueryCapabilities') or {}).get('supportsPagination'))
+        use_offset = supports_pagination and not self._paginate_oid
+
+        oid_range = None
+        if use_offset:
+            oid_range = self._dense_oid_range(metadata, oid_field_name, row_count)
+            if oid_range:
+                self._logger.info("OIDs are dense, so paging by OID range instead of resultOffset")
+                use_offset = False
+
+        if use_offset:
             # If the layer supports pagination, we can use resultOffset/resultRecordCount to paginate
 
             # There's a bug where some servers won't handle these queries in combination with a list of
@@ -381,17 +417,16 @@ class EsriDumper(object):
             # If not, we can still use the `where` argument to paginate
 
             use_oids = True
-            oid_field_name = self._find_oid_field_name(metadata)
 
             if not oid_field_name:
                 raise EsriDownloadError(
                     "Could not find object ID field name for deduplication")
 
-            if metadata.get('supportsStatistics'):
+            if oid_range or metadata.get('supportsStatistics'):
                 # If the layer supports statistics, we can request maximum and minimum object ID
                 # to help build the pages
                 try:
-                    (oid_min, oid_max) = self._get_layer_min_max(oid_field_name)
+                    (oid_min, oid_max) = oid_range or self._get_layer_min_max(oid_field_name)
 
                     for page_min in range(oid_min - 1, oid_max, page_size):
                         page_max = min(page_min + page_size, oid_max)

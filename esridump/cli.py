@@ -80,6 +80,12 @@ def _parse_args(args):
         action='store_true',
         default=False,
         help="Turn on paginate by OID regardless of normal pagination support")
+    parser.add_argument("--oid-density-limit",
+        dest='oid_density_limit',
+        type=float,
+        default=1.25,
+        help="On layers that support resultOffset pagination, page by OID range instead when "
+             "the OID span is at most this many times the row count. 0 turns this off. Default 1.25")
     parser.add_argument("--output-format",
         dest='output_format',
         action='store',
@@ -112,6 +118,7 @@ def main():
         max_page_size=args.max_page_size,
         parent_logger=logger,
         paginate_oid=args.paginate_oid,
+        oid_density_limit=args.oid_density_limit,
         output_format=args.output_format)
 
     if args.jsonlines:

@@ -481,3 +481,103 @@ class TestEsriDownload(unittest.TestCase):
         pages = [c.request for c in self.responses.calls if c.request.method == 'POST']
         self.assertEqual(3, len(pages))
         self.assertIn('resultRecordCount=500', pages[0].body)
+
+    OFFSET_AND_STATS_METADATA = {
+        'maxRecordCount': 1000,
+        'supportsPagination': True,
+        'supportsStatistics': True,
+        'objectIdField': 'OBJECTID',
+        'fields': [{'name': 'OBJECTID', 'type': 'esriFieldTypeOID'}],
+    }
+
+    def _add_layer(self, row_count, oid_min=None, oid_max=None, pages=0, metadata=None):
+        self.responses.add(
+            method='GET',
+            url=re.compile(r'.*/\?f=json.*'),
+            json=metadata or self.OFFSET_AND_STATS_METADATA,
+            match_querystring=True,
+        )
+        self.responses.add(
+            method='GET',
+            url=re.compile('.*returnCountOnly=true.*'),
+            json={'count': row_count},
+            match_querystring=True,
+        )
+        if oid_min is not None:
+            self.responses.add(
+                method='GET',
+                url=re.compile('.*outStatistics=.*'),
+                json={'features': [{'attributes': {'THE_MIN': oid_min, 'THE_MAX': oid_max}}]},
+                match_querystring=True,
+            )
+            self.responses.add(
+                method='GET',
+                url=re.compile('.*returnIdsOnly=true.*'),
+                json={'objectIdFieldName': 'OBJECTID', 'objectIds': [oid_min, oid_max]},
+                match_querystring=True,
+            )
+        for _ in range(pages):
+            self.responses.add(method='POST', url=re.compile('.*query.*'), json={'features': []})
+
+    def _page_bodies(self):
+        return [c.request.body for c in self.responses.calls if c.request.method == 'POST']
+
+    def test_dense_oids_page_by_oid_range(self):
+        self._add_layer(2500, oid_min=1, oid_max=3000, pages=3)
+
+        list(EsriDumper(self.fake_url, pause_seconds=0))
+
+        bodies = self._page_bodies()
+        self.assertEqual(3, len(bodies))
+        self.assertTrue(all('resultOffset' not in b for b in bodies))
+        self.assertIn('where=OBJECTID+%3E+0+AND+OBJECTID+%3C%3D+1000', bodies[0])
+        stats_calls = [c for c in self.responses.calls if 'outStatistics' in c.request.url]
+        self.assertEqual(1, len(stats_calls))
+
+    def test_sparse_oids_keep_result_offset(self):
+        self._add_layer(2500, oid_min=1, oid_max=3200, pages=3)
+
+        list(EsriDumper(self.fake_url, pause_seconds=0))
+
+        bodies = self._page_bodies()
+        self.assertEqual(3, len(bodies))
+        self.assertTrue(all('resultOffset' in b for b in bodies))
+
+    def test_oid_range_failure_keeps_result_offset(self):
+        self._add_layer(2500, pages=3)
+        self.responses.add(
+            method='GET',
+            url=re.compile('.*outStatistics=.*'),
+            json={'error': {'code': 400, 'message': 'Unable to complete operation.'}},
+            match_querystring=True,
+        )
+
+        list(EsriDumper(self.fake_url, pause_seconds=0))
+
+        self.assertTrue(all('resultOffset' in b for b in self._page_bodies()))
+
+    def test_oid_density_limit_none_keeps_result_offset(self):
+        self._add_layer(2500, pages=3)
+
+        list(EsriDumper(self.fake_url, pause_seconds=0, oid_density_limit=None))
+
+        self.assertTrue(all('resultOffset' in b for b in self._page_bodies()))
+        self.assertFalse(any('outStatistics' in c.request.url for c in self.responses.calls))
+
+    def test_start_with_keeps_result_offset(self):
+        self._add_layer(2500, pages=2)
+
+        list(EsriDumper(self.fake_url, pause_seconds=0, start_with=1000))
+
+        bodies = self._page_bodies()
+        self.assertEqual(2, len(bodies))
+        self.assertIn('resultOffset=1000', bodies[0])
+        self.assertFalse(any('outStatistics' in c.request.url for c in self.responses.calls))
+
+    def test_no_statistics_keeps_result_offset(self):
+        metadata = dict(self.OFFSET_AND_STATS_METADATA, supportsStatistics=False)
+        self._add_layer(2500, pages=3, metadata=metadata)
+
+        list(EsriDumper(self.fake_url, pause_seconds=0))
+
+        self.assertTrue(all('resultOffset' in b for b in self._page_bodies()))
