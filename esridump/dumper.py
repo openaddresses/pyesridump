@@ -160,6 +160,25 @@ class EsriDumper(object):
             response, "Could not retrieve layer metadata")
         return metadata_json
 
+    def _check_is_layer(self, metadata):
+        def describe(layers, base_url):
+            return ', '.join(
+                '{}/{} ({})'.format(base_url, layer.get('id'), layer.get('name'))
+                for layer in (layers or [])[:10]
+            )
+
+        url = self._layer_url.rstrip('/')
+        if 'layers' in metadata and 'fields' not in metadata:
+            raise EsriDownloadError(
+                "{} is a service, not a layer. Add a layer number to the URL. Layers: {}".format(
+                    url, describe(metadata.get('layers'), url)))
+
+        if metadata.get('type') == 'Group Layer':
+            parent_url = url.rsplit('/', 1)[0]
+            raise EsriDownloadError(
+                "{} is a group layer, which has no features of its own. Use one of its sublayers: {}".format(
+                    url, describe(metadata.get('subLayers'), parent_url)))
+
     def get_feature_count(self):
         query_args = self._build_query_args({
             'where': '1=1',
@@ -357,6 +376,7 @@ class EsriDumper(object):
     def __iter__(self):
         query_fields = self._fields
         metadata = self.get_metadata()
+        self._check_is_layer(metadata)
         page_size = min(self._max_page_size,
                         metadata.get('maxRecordCount', 500))
         geometry_type = metadata.get('geometryType')
