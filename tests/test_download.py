@@ -581,3 +581,35 @@ class TestEsriDownload(unittest.TestCase):
         list(EsriDumper(self.fake_url, pause_seconds=0))
 
         self.assertTrue(all('resultOffset' in b for b in self._page_bodies()))
+
+    def test_service_url_gives_helpful_error(self):
+        self.responses.add(
+            method='GET',
+            url=re.compile(r'.*\?f=json.*'),
+            json={'currentVersion': 10.91, 'layers': [{'id': 0, 'name': 'Addresses'}, {'id': 3, 'name': 'Parcels'}]},
+            match_querystring=True,
+        )
+        dump = EsriDumper('http://example.com/arcgis/rest/services/Base/MapServer')
+
+        with self.assertRaises(EsriDownloadError) as e:
+            list(dump)
+
+        self.assertIn('is a service, not a layer', str(e.exception))
+        self.assertIn('http://example.com/arcgis/rest/services/Base/MapServer/3 (Parcels)', str(e.exception))
+
+    def test_group_layer_url_gives_helpful_error(self):
+        self.responses.add(
+            method='GET',
+            url=re.compile(r'.*\?f=json.*'),
+            json={'id': 0, 'name': 'Land', 'type': 'Group Layer', 'fields': None,
+                  'subLayers': [{'id': 1, 'name': 'Parcels'}, {'id': 2, 'name': 'Lots'}]},
+            match_querystring=True,
+        )
+        dump = EsriDumper('http://example.com/arcgis/rest/services/Base/MapServer/0')
+
+        with self.assertRaises(EsriDownloadError) as e:
+            list(dump)
+
+        self.assertIn('is a group layer', str(e.exception))
+        self.assertIn('http://example.com/arcgis/rest/services/Base/MapServer/2 (Lots)', str(e.exception))
+
