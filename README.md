@@ -26,6 +26,47 @@ You can write to `stdout` by using the special output filename of `-` (a single 
 
 You can also pass in the `--jsonlines` option to write newline-separated (`\n`) lines of GeoJSON features, which you can then pipe into other applications.
 
+The URL must point to a single layer, ending in the layer's number (like `.../MapServer/13`), not to a whole `MapServer` or `FeatureServer`. Quote the URL if it contains characters your shell treats specially, such as `(`, `)` or `&`.
+
+Run `esri2geojson --help` to see every option. Two of them are useful for most servers:
+
+#### Query parameters (`-p` / `--param`)
+
+`-p` adds a parameter to every query esridump sends to the server. Give it as `name=value` and repeat it for more than one parameter.
+
+Pass a `where` clause to download only some features. esridump combines it with its own paging clauses using `AND`:
+
+```bash
+esri2geojson -p "where=CITY = 'SPRINGFIELD'" https://example.com/arcgis/rest/services/Addresses/MapServer/0 springfield.geojson
+```
+
+Pass a token for a layer that requires one, after you get the token from the server's login page or token endpoint:
+
+```bash
+esri2geojson -p token=YOUR_TOKEN https://example.com/arcgis/rest/services/Parcels/FeatureServer/0 parcels.geojson
+```
+
+Pass a geometry to download only the features in an area. This uses a bounding box in longitude and latitude:
+
+```bash
+esri2geojson \
+  -p geometry=-88.0,41.6,-87.5,42.1 \
+  -p geometryType=esriGeometryEnvelope \
+  -p inSR=4326 \
+  -p spatialRel=esriSpatialRelIntersects \
+  https://example.com/arcgis/rest/services/Roads/MapServer/2 roads.geojson
+```
+
+See Esri's [query documentation](https://developers.arcgis.com/rest/services-reference/enterprise/query-feature-service-layer/) for the other parameters.
+
+#### HTTP headers (`-H` / `--header`)
+
+`-H` adds an HTTP header to every request, given as `Name: value`. Repeat it for more than one header. Some servers only answer requests that look like they came from their own web map:
+
+```bash
+esri2geojson -H "Referer: https://example.com/map/" https://example.com/arcgis/rest/services/Addresses/MapServer/0 addresses.geojson
+```
+
 ### Python module
 
 You can use this module in your code to get GeoJSON Feature-shaped Python `dicts` into your code:
