@@ -178,13 +178,16 @@ class EsriDumper(object):
     def _find_oid_field_name(self, metadata):
         oid_field_name = metadata.get('objectIdField')
         if not oid_field_name:
-            for f in metadata['fields']:
+            fields = metadata.get('fields') or []
+            for f in fields:
                 if f.get('type') == 'esriFieldTypeOID':
                     oid_field_name = f['name']
-                elif f['name'].lower() == 'objectid':
-                    oid_field_name = f['name']
-                else:
                     break
+            else:
+                for f in fields:
+                    if f['name'].lower() == 'objectid':
+                        oid_field_name = f['name']
+                        break
 
         return oid_field_name
 
@@ -330,7 +333,7 @@ class EsriDumper(object):
     def __iter__(self):
         query_fields = self._fields
         metadata = self.get_metadata()
-        page_size = max(self._max_page_size,
+        page_size = min(self._max_page_size,
                         metadata.get('maxRecordCount', 500))
         geometry_type = metadata.get('geometryType')
 
