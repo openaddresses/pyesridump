@@ -127,16 +127,14 @@ def main():
             args.outfile.write('\n')
     else:
         args.outfile.write('{"type":"FeatureCollection","features":[\n')
-        feature_iter = iter(dumper)
         try:
-            feature = next(feature_iter)
-            while True:
+            for i, feature in enumerate(dumper):
+                if i:
+                    args.outfile.write(',\n')
                 args.outfile.write(json.dumps(feature))
-                feature = next(feature_iter)
-                args.outfile.write(',\n')
-        except StopIteration:
+        finally:
             args.outfile.write('\n')
-        args.outfile.write(']}')
+            args.outfile.write(']}')
 
 if __name__ == '__main__':
     main()
