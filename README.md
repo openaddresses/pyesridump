@@ -137,5 +137,13 @@ uv run esri2geojson https://example.com/arcgis/rest/services/Layer/MapServer/0 o
 uv run pytest
 ```
 
+We use [ruff](https://docs.astral.sh/ruff/) to lint and format the code. Install the [pre-commit](https://pre-commit.com/) hooks to run it, and to keep `uv.lock` up to date, before each commit:
+
+```
+uv run pre-commit install
+```
+
+[pre-commit.ci](https://pre-commit.ci/) runs the same hooks on pull requests and pushes a commit to fix anything it can.
+
 ## See Also
 This Python module was extracted from OpenAddresses [`machine`](http://github.com/openaddresses/machine), which was inspired by code from [`koop`](https://github.com/koopjs/koop). A similar node/JavaScript module is available in [`esri-dump`](https://github.com/openaddresses/esri-dump).
