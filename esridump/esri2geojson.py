@@ -1,4 +1,5 @@
 from itertools import tee
+import math
 
 def esri2geojson(esrijson_feature):
     response = dict(type="Feature", geometry=None, properties=None)
@@ -25,11 +26,20 @@ def convert_esri_geometry(esri_geometry):
     elif 'rings' in esri_geometry:
         return convert_esri_polygon(esri_geometry)
 
+def is_valid_coordinate(value):
+    try:
+        return value is not None and math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+def is_valid_position(position):
+    return len(position) >= 2 and all(is_valid_coordinate(c) for c in position[:2])
+
 def convert_esri_point(esri_geometry):
     x_coord = esri_geometry.get('x')
     y_coord = esri_geometry.get('y')
 
-    if x_coord and y_coord:
+    if is_valid_coordinate(x_coord) and is_valid_coordinate(y_coord):
         return {
             "type": "Point",
             "coordinates": [x_coord, y_coord]
@@ -38,9 +48,11 @@ def convert_esri_point(esri_geometry):
         return None
 
 def convert_esri_multipoint(esri_geometry):
-    points = esri_geometry.get('points')
+    points = [p for p in esri_geometry.get('points') or [] if is_valid_position(p)]
 
-    if len(points) == 1:
+    if not points:
+        return None
+    elif len(points) == 1:
         return {
             "type": "Point",
             "coordinates": points[0]
