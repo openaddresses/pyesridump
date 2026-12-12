@@ -1,6 +1,6 @@
 [project]
 name = "esridump"
-version = "1.13.0"
+version = "1.14.0"
 description = "Dump geodata from ESRI endpoints to GeoJSON"
 readme = "README.md"
 license = "MIT"
@@ -39,7 +39,7 @@ build-backend = "hatchling.build"
 include = ["esridump", "tests", "README.md", "LICENSE"]
 
 [tool.bumpversion]
-current_version = "1.13.0"
+current_version = "1.14.0"
 commit = true
 tag = false
 
