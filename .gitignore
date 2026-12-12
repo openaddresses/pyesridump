@@ -36,3 +36,6 @@ nosetests.xml
 .project
 .pydevproject
 .vscode
+
+# uv
+.venv

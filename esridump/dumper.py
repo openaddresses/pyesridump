@@ -3,7 +3,7 @@ import requests
 import json
 import socket
 import time
-from six.moves.urllib.parse import urlencode
+from urllib.parse import urlencode
 
 from esridump import esri2geojson
 from esridump.errors import EsriDownloadError

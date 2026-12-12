@@ -1,6 +1,6 @@
 import argparse
 import email.parser
-from six.moves import urllib
+import urllib.parse
 import logging
 import json
 import sys
