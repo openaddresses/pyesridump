@@ -29,13 +29,7 @@ class TestEsriDownload(unittest.TestCase):
 
     def add_fixture_response(self, url_re, file, method='POST', **kwargs):
         with open(os.path.join('tests/fixtures', file), 'rb') as f:
-            self.responses.add(
-                method=method,
-                url=re.compile(url_re),
-                body=f.read(),
-                match_querystring=True,
-                **kwargs
-            )
+            self.responses.add(method=method, url=re.compile(url_re), body=f.read(), match_querystring=True, **kwargs)
 
     def test_object_id_enumeration(self):
         self.add_fixture_response(
@@ -509,8 +503,13 @@ class TestEsriDownload(unittest.TestCase):
         self.responses.add(
             method='GET',
             url=re.compile(r'.*\?f=json.*'),
-            json={'id': 0, 'name': 'Land', 'type': 'Group Layer', 'fields': None,
-                  'subLayers': [{'id': 1, 'name': 'Parcels'}, {'id': 2, 'name': 'Lots'}]},
+            json={
+                'id': 0,
+                'name': 'Land',
+                'type': 'Group Layer',
+                'fields': None,
+                'subLayers': [{'id': 1, 'name': 'Parcels'}, {'id': 2, 'name': 'Lots'}],
+            },
             match_querystring=True,
         )
         dump = EsriDumper('http://example.com/arcgis/rest/services/Base/MapServer/0')
@@ -638,8 +637,7 @@ class TestEsriDownload(unittest.TestCase):
         self.assertIn('outFields=OBJECTID%2CADDRESS', page)
 
     def test_pagination_drops_fields_the_server_cant_handle(self):
-        self._add_paginated_layer_with_field_check(
-            {'error': {'code': 400, 'message': 'Failed to execute query.'}})
+        self._add_paginated_layer_with_field_check({'error': {'code': 400, 'message': 'Failed to execute query.'}})
 
         list(EsriDumper(self.fake_url, fields=['OBJECTID', 'ADDRESS'], pause_seconds=0))
 

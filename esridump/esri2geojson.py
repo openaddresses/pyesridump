@@ -15,6 +15,7 @@ def esri2geojson(esrijson_feature):
 
     return response
 
+
 def convert_esri_geometry(esri_geometry):
     if esri_geometry is None:
         return esri_geometry
@@ -27,26 +28,27 @@ def convert_esri_geometry(esri_geometry):
     elif 'rings' in esri_geometry:
         return convert_esri_polygon(esri_geometry)
 
+
 def is_valid_coordinate(value):
     try:
         return value is not None and math.isfinite(float(value))
     except (TypeError, ValueError):
         return False
 
+
 def is_valid_position(position):
     return len(position) >= 2 and all(is_valid_coordinate(c) for c in position[:2])
+
 
 def convert_esri_point(esri_geometry):
     x_coord = esri_geometry.get('x')
     y_coord = esri_geometry.get('y')
 
     if is_valid_coordinate(x_coord) and is_valid_coordinate(y_coord):
-        return {
-            "type": "Point",
-            "coordinates": [x_coord, y_coord]
-        }
+        return {"type": "Point", "coordinates": [x_coord, y_coord]}
     else:
         return None
+
 
 def convert_esri_multipoint(esri_geometry):
     points = [p for p in esri_geometry.get('points') or [] if is_valid_position(p)]
@@ -54,29 +56,19 @@ def convert_esri_multipoint(esri_geometry):
     if not points:
         return None
     elif len(points) == 1:
-        return {
-            "type": "Point",
-            "coordinates": points[0]
-        }
+        return {"type": "Point", "coordinates": points[0]}
     else:
-        return {
-            "type": "MultiPoint",
-            "coordinates": points
-        }
+        return {"type": "MultiPoint", "coordinates": points}
+
 
 def convert_esri_polyline(esri_geometry):
     paths = esri_geometry.get('paths')
 
     if len(paths) == 1:
-        return {
-            "type": "LineString",
-            "coordinates": paths[0]
-        }
+        return {"type": "LineString", "coordinates": paths[0]}
     else:
-        return {
-            "type": "MultiLineString",
-            "coordinates": paths
-        }
+        return {"type": "MultiLineString", "coordinates": paths}
+
 
 def convert_esri_polygon(esri_geometry):
     rings = esri_geometry.get('rings')
@@ -95,20 +87,15 @@ def convert_esri_polygon(esri_geometry):
     def is_valid_ring(ring):
         return len(ring) >= 3 and not (len(ring) == 3 and ring[0] == ring[2])
 
-    clean_rings = [
-        ensure_closed_ring(ring)
-        for ring in filter(is_valid_ring, rings)
-    ]
+    clean_rings = [ensure_closed_ring(ring) for ring in filter(is_valid_ring, rings)]
 
     if len(clean_rings) == 1:
-        return {
-            "type": "Polygon",
-            "coordinates": clean_rings
-        }
+        return {"type": "Polygon", "coordinates": clean_rings}
     elif len(clean_rings) == 0:
         return None
     else:
         return decode_polygon(clean_rings)
+
 
 def decode_polygon(esri_rings):
     coords = []
@@ -126,15 +113,10 @@ def decode_polygon(esri_rings):
             continue
 
     if len(coords) == 1:
-        return {
-            "type": "Polygon",
-            "coordinates": coords[0]
-        }
+        return {"type": "Polygon", "coordinates": coords[0]}
     else:
-        return {
-            "type": "MultiPolygon",
-            "coordinates": coords
-        }
+        return {"type": "MultiPolygon", "coordinates": coords}
+
 
 def ring_is_clockwise(ring):
     """
@@ -144,9 +126,10 @@ def ring_is_clockwise(ring):
     this code taken from http://esri.github.com/geojson-utils/src/jsonConverters.js by James Cardona (MIT lisense)
     """
     total = 0
-    for (pt1, pt2) in pairwise(ring):
+    for pt1, pt2 in pairwise(ring):
         total += (pt2[0] - pt1[0]) * (pt2[1] + pt1[1])
     return total >= 0
+
 
 def pairwise(iterable):
     "s -> (s0,s1), (s1,s2), (s2, s3), ..."
