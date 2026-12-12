@@ -48,7 +48,7 @@ def make_transformer(from_spatial_reference, to_wkid):
         from pyproj import Transformer
     except ImportError:
         raise EsriDownloadError(
-            f'Converting from spatial reference {from_spatial_reference} to {to_wkid} needs pyproj. '
+            f'Converting from spatial reference {from_wkid or from_spatial_reference} to {to_wkid} needs pyproj. '
             'Install it with `pip install esridump[proj]`.'
         ) from None
 
