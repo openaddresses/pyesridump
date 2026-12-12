@@ -41,12 +41,17 @@ include = ["esridump", "tests", "README.md", "LICENSE"]
 [tool.bumpversion]
 current_version = "1.13.0"
 commit = true
-tag = true
+tag = false
 
 [[tool.bumpversion.files]]
 filename = "pyproject.toml"
 search = 'version = "{current_version}"'
 replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "uv.lock"
+search = "name = \"esridump\"\nversion = \"{current_version}\""
+replace = "name = \"esridump\"\nversion = \"{new_version}\""
 
 [tool.ruff]
 line-length = 127
