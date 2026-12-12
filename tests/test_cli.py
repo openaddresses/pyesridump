@@ -66,6 +66,7 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
         self.parse_return.params = []
         self.parse_return.proxy = None
         self.parse_return.output_format = 'geojson'
+        self.parse_return.oid_density_limit = 1.25
         self.mock_parseargs.return_value = self.parse_return
 
         self.fake_url = 'http://example.com'

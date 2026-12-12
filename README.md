@@ -54,6 +54,8 @@ The module will do its best to find the most efficient method of retrieving data
 
 In ArcGIS REST API version 10.3, Esri added support for pagination directly with the `resultOffset` and `resultRecordCount` parameters. Unfortunately, most servers don't support this feature because the backend SQL engine must also be configured to support it. So far, it seems that only the Esri-hosted layers support this feature reliably.
 
+`resultOffset` queries get slower as the offset grows, because the server has to skip every earlier row. So when a layer also supports statistics and its object IDs are dense (the span between the minimum and maximum `objectId` is at most 1.25 times the row count), we page with the `objectId` statistics `where`-clauses described below instead, which cost the same at any depth. Layers with sparse object IDs stay on `resultOffset`, because `where`-clause ranges over sparse IDs would take many more requests. Set `oid_density_limit` (`--oid-density-limit` on the command line) to change the 1.25 limit, or to `0` to always use `resultOffset` when it's available.
+
 ### `objectId` Field Chunking
 
 In ArcGIS REST API version 10.0, Esri added support for the server to return an exhaustive list of object IDs for all features in a layer. Once this list of object IDs is retrieved, we break it into chunks of `maxRecordCount` queries using the `objectIds` parameter.
