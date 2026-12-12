@@ -446,4 +446,38 @@ class TestEsriDownload(unittest.TestCase):
 
         dump = EsriDumper(self.fake_url, output_format='esrijson')
         data = list(dump)
-        self.assertIn('attributes', data[0], message='Data does not have "attributes" key with output format == esrijson')
+        self.assertIn('attributes', data[0], msg='Data does not have "attributes" key with output format == esrijson')
+
+    def test_find_oid_field_name(self):
+        dump = EsriDumper(self.fake_url)
+        oid = {'name': 'FID', 'type': 'esriFieldTypeOID'}
+        named = {'name': 'ObjectID', 'type': 'esriFieldTypeInteger'}
+        other = {'name': 'ADDRESS', 'type': 'esriFieldTypeString'}
+
+        self.assertEqual('OBJECTID', dump._find_oid_field_name({'objectIdField': 'OBJECTID', 'fields': [other]}))
+        self.assertEqual('FID', dump._find_oid_field_name({'fields': [other, oid]}))
+        self.assertEqual('FID', dump._find_oid_field_name({'fields': [named, oid]}))
+        self.assertEqual('ObjectID', dump._find_oid_field_name({'fields': [other, named]}))
+        self.assertIsNone(dump._find_oid_field_name({'fields': [other]}))
+
+    def test_page_size_capped_at_max_record_count(self):
+        self.responses.add(
+            method='GET',
+            url=re.compile(r'.*/\?f=json.*'),
+            json={'maxRecordCount': 500, 'supportsPagination': True, 'fields': []},
+            match_querystring=True,
+        )
+        self.responses.add(
+            method='GET',
+            url=re.compile('.*returnCountOnly=true.*'),
+            json={'count': 1200},
+            match_querystring=True,
+        )
+        for _ in range(3):
+            self.responses.add(method='POST', url=re.compile('.*query.*'), json={'features': []})
+
+        list(EsriDumper(self.fake_url, max_page_size=2000, pause_seconds=0))
+
+        pages = [c.request for c in self.responses.calls if c.request.method == 'POST']
+        self.assertEqual(3, len(pages))
+        self.assertIn('resultRecordCount=500', pages[0].body)
