@@ -51,8 +51,10 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
         self.mock_parseargs = self.patcher.start()
         self.mock_outfile = mock.MagicMock()
         self.parse_return = mock.MagicMock()
-        self.parse_return.url = 'http://example.com'
-        self.parse_return.outfile = self.mock_outfile
+        self.parse_return.urls = ['http://example.com']
+        self.parse_return.outfile = '-'
+        self.stdout_patcher = mock.patch('sys.stdout', self.mock_outfile)
+        self.stdout_patcher.start()
         self.parse_return.max_page_size = 1000
         self.parse_return.loglevel = logging.ERROR
         self.parse_return.jsonlines = False
@@ -70,6 +72,7 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
         self.fake_url = 'http://example.com'
 
     def tearDown(self):
+        self.stdout_patcher.stop()
         self.patcher.stop()
         self.responses.stop(allow_assert=False)
         self.responses.reset()
