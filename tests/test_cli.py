@@ -1,30 +1,24 @@
 import logging
-from unittest import mock
 import os
 import re
-import responses
 import unittest
+from unittest import mock
+
+import responses
 
 import esridump.cli
-from esridump.errors import EsriDownloadError
 from esridump.cli import _parse_args as real_parse_args
+from esridump.errors import EsriDownloadError
+
 
 class TestEsriDumpCommandlineHelpers(unittest.TestCase):
     def test_collect_headers(self):
         self.assertDictEqual(
-            esridump.cli._collect_headers(['Content-Type: application/json']),
-            {
-                "Content-Type": "application/json"
-            }
+            esridump.cli._collect_headers(['Content-Type: application/json']), {"Content-Type": "application/json"}
         )
 
     def test_collect_params(self):
-        self.assertDictEqual(
-            esridump.cli._collect_params(['outFields=PIN14']),
-            {
-                "outFields": "PIN14"
-            }
-        )
+        self.assertDictEqual(esridump.cli._collect_params(['outFields=PIN14']), {"outFields": "PIN14"})
 
 
 class TestEsriDumpCommandlineMain(unittest.TestCase):
@@ -82,13 +76,7 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
 
     def add_fixture_response(self, url_re, file, method='POST', **kwargs):
         with open(os.path.join('tests/fixtures', file), 'r') as f:
-            self.responses.add(
-                method=method,
-                url=re.compile(url_re),
-                body=f.read(),
-                match_querystring=True,
-                **kwargs
-            )
+            self.responses.add(method=method, url=re.compile(url_re), body=f.read(), match_querystring=True, **kwargs)
 
     def test_cli_simple(self):
         esridump.cli.main()
@@ -112,7 +100,10 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
         esridump.cli.main()
 
         self.assertIn('where=foo%3Dbar', self.responses.calls[2].request.url)
-        self.assertIn('where=%28OBJECTID+%3E%3D+70193+AND+OBJECTID+%3C%3D+70307%29+AND+%28foo%3Dbar%29', self.responses.calls[3].request.body)
+        self.assertIn(
+            'where=%28OBJECTID+%3E%3D+70193+AND+OBJECTID+%3C%3D+70307%29+AND+%28foo%3Dbar%29',
+            self.responses.calls[3].request.body,
+        )
         self.assertEqual(self.mock_outfile.write.call_count, 14)
 
     def test_cli_closes_feature_collection_on_error(self):
@@ -120,15 +111,15 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
             yield {'type': 'Feature', 'properties': {'OBJECTID': 1}, 'geometry': None}
             raise EsriDownloadError('Timeout when connecting to URL')
 
-        with mock.patch('esridump.cli.EsriDumper', return_value=failing_dump()):
-            with self.assertRaises(EsriDownloadError):
-                esridump.cli.main()
+        with mock.patch('esridump.cli.EsriDumper', return_value=failing_dump()), self.assertRaises(EsriDownloadError):
+            esridump.cli.main()
 
         written = ''.join(c.args[0] for c in self.mock_outfile.write.call_args_list)
         self.assertEqual(
             '{"type":"FeatureCollection","features":[\n'
             '{"type": "Feature", "properties": {"OBJECTID": 1}, "geometry": null}\n]}',
-            written)
+            written,
+        )
 
     def test_cli_pause_options(self):
         parsed = real_parse_args(['http://example.com', '-', '--pause-seconds', '0.5', '--requests-to-pause', '20'])

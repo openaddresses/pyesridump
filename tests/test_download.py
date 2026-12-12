@@ -1,10 +1,19 @@
 import os
-import responses
-import unittest
 import re
+import unittest
+
+import responses
 
 from esridump.dumper import EsriDumper
 from esridump.errors import EsriDownloadError
+
+OFFSET_AND_STATS_METADATA = {
+    'maxRecordCount': 1000,
+    'supportsPagination': True,
+    'supportsStatistics': True,
+    'objectIdField': 'OBJECTID',
+    'fields': [{'name': 'OBJECTID', 'type': 'esriFieldTypeOID'}],
+}
 
 
 class TestEsriDownload(unittest.TestCase):
@@ -20,13 +29,7 @@ class TestEsriDownload(unittest.TestCase):
 
     def add_fixture_response(self, url_re, file, method='POST', **kwargs):
         with open(os.path.join('tests/fixtures', file), 'rb') as f:
-            self.responses.add(
-                method=method,
-                url=re.compile(url_re),
-                body=f.read(),
-                match_querystring=True,
-                **kwargs
-            )
+            self.responses.add(method=method, url=re.compile(url_re), body=f.read(), match_querystring=True, **kwargs)
 
     def test_object_id_enumeration(self):
         self.add_fixture_response(
@@ -290,11 +293,10 @@ class TestEsriDownload(unittest.TestCase):
             'us-mo-columbia/us-mo-columbia-ids-only.json',
             method='GET',
         )
-        import socket
         self.responses.add(
             method='POST',
             url=re.compile('.*query.*'),
-            body=socket.timeout(),
+            body=TimeoutError(),
         )
 
         dump = EsriDumper(self.fake_url)
@@ -501,8 +503,13 @@ class TestEsriDownload(unittest.TestCase):
         self.responses.add(
             method='GET',
             url=re.compile(r'.*\?f=json.*'),
-            json={'id': 0, 'name': 'Land', 'type': 'Group Layer', 'fields': None,
-                  'subLayers': [{'id': 1, 'name': 'Parcels'}, {'id': 2, 'name': 'Lots'}]},
+            json={
+                'id': 0,
+                'name': 'Land',
+                'type': 'Group Layer',
+                'fields': None,
+                'subLayers': [{'id': 1, 'name': 'Parcels'}, {'id': 2, 'name': 'Lots'}],
+            },
             match_querystring=True,
         )
         dump = EsriDumper('http://example.com/arcgis/rest/services/Base/MapServer/0')
@@ -513,19 +520,11 @@ class TestEsriDownload(unittest.TestCase):
         self.assertIn('is a group layer', str(e.exception))
         self.assertIn('http://example.com/arcgis/rest/services/Base/MapServer/2 (Lots)', str(e.exception))
 
-    OFFSET_AND_STATS_METADATA = {
-        'maxRecordCount': 1000,
-        'supportsPagination': True,
-        'supportsStatistics': True,
-        'objectIdField': 'OBJECTID',
-        'fields': [{'name': 'OBJECTID', 'type': 'esriFieldTypeOID'}],
-    }
-
     def _add_layer(self, row_count, oid_min=None, oid_max=None, pages=0, metadata=None):
         self.responses.add(
             method='GET',
             url=re.compile(r'.*/\?f=json.*'),
-            json=metadata or self.OFFSET_AND_STATS_METADATA,
+            json=metadata or OFFSET_AND_STATS_METADATA,
             match_querystring=True,
         )
         self.responses.add(
@@ -606,7 +605,7 @@ class TestEsriDownload(unittest.TestCase):
         self.assertFalse(any('outStatistics' in c.request.url for c in self.responses.calls))
 
     def test_no_statistics_keeps_result_offset(self):
-        metadata = dict(self.OFFSET_AND_STATS_METADATA, supportsStatistics=False)
+        metadata = dict(OFFSET_AND_STATS_METADATA, supportsStatistics=False)
         self._add_layer(2500, pages=3, metadata=metadata)
 
         list(EsriDumper(self.fake_url, pause_seconds=0))
@@ -638,8 +637,7 @@ class TestEsriDownload(unittest.TestCase):
         self.assertIn('outFields=OBJECTID%2CADDRESS', page)
 
     def test_pagination_drops_fields_the_server_cant_handle(self):
-        self._add_paginated_layer_with_field_check(
-            {'error': {'code': 400, 'message': 'Failed to execute query.'}})
+        self._add_paginated_layer_with_field_check({'error': {'code': 400, 'message': 'Failed to execute query.'}})
 
         list(EsriDumper(self.fake_url, fields=['OBJECTID', 'ADDRESS'], pause_seconds=0))
 
