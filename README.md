@@ -30,6 +30,14 @@ esri2geojson https://maps.six.nsw.gov.au/arcgis/rest/services/sixmaps/MaritimePu
 
 You can write to `stdout` by using the special output filename of `-` (a single dash character).
 
+To download a single feature, add its object ID to the layer URL. This also works on layers whose queries return features without geometry:
+
+```bash
+esri2geojson https://example.com/arcgis/rest/services/Utilities/MapServer/1/117 feature.geojson
+```
+
+A single feature comes back in the layer's own spatial reference, so esridump converts it to the output spatial reference. Converting from Web Mercator is built in. For any other spatial reference, install the optional [pyproj](https://pyproj4.github.io/pyproj/) dependency with `pip install "esridump[proj]"`.
+
 You can also pass in the `--jsonlines` option to write newline-separated (`\n`) lines of GeoJSON features, which you can then pipe into other applications.
 
 The URL must point to a single layer, ending in the layer's number (like `.../MapServer/13`), not to a whole `MapServer` or `FeatureServer`. Quote the URL if it contains characters your shell treats specially, such as `(`, `)` or `&`.

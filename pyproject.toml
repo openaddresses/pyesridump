@@ -17,6 +17,11 @@ Homepage = "https://github.com/openaddresses/pyesridump"
 [project.scripts]
 esri2geojson = "esridump.cli:main"
 
+[project.optional-dependencies]
+proj = [
+    "pyproj>=3.6",
+]
+
 [dependency-groups]
 dev = [
     "bump-my-version>=1.8.7",

@@ -7,6 +7,7 @@ import requests
 
 from esridump.errors import EsriDownloadError
 from esridump.esri2geojson import esri2geojson
+from esridump.reproject import make_transformer, reproject_geometry
 
 
 class EsriDumper:
@@ -151,14 +152,14 @@ class EsriDumper:
 
         return not data.get('error')
 
-    def get_metadata(self):
+    def get_metadata(self, url=None):
         query_args = self._build_query_args(
             {
                 'f': 'json',
             }
         )
         headers = self._build_headers()
-        url = self._build_url()
+        url = url or self._build_url()
         response = self._request('GET', url, params=query_args, headers=headers)
         metadata_json = self._handle_esri_errors(response, "Could not retrieve layer metadata")
         return metadata_json
@@ -382,9 +383,33 @@ class EsriDumper:
             for feature in features:
                 yield feature
 
+    def _convert_single_feature(self, feature):
+        geometry = feature.get('geometry')
+        if not self._request_geometry:
+            geometry = None
+        elif geometry:
+            spatial_reference = geometry.get('spatialReference')
+            if not spatial_reference:
+                layer_url = self._layer_url.rstrip('/').rsplit('/', 1)[0]
+                layer = self.get_metadata(layer_url)
+                spatial_reference = (layer.get('extent') or {}).get('spatialReference') or layer.get('sourceSpatialReference')
+            if not spatial_reference:
+                raise EsriDownloadError("Could not find the feature's spatial reference")
+            geometry = reproject_geometry(geometry, make_transformer(spatial_reference, self._outSR))
+
+        attributes = feature.get('attributes')
+        if self._fields and attributes:
+            attributes = {k: v for k, v in attributes.items() if k in self._fields}
+
+        feature = {'attributes': attributes, 'geometry': geometry}
+        return esri2geojson(feature) if self._output_format == 'geojson' else feature
+
     def __iter__(self):
         query_fields = self._fields
         metadata = self.get_metadata()
+        if 'feature' in metadata:
+            yield self._convert_single_feature(metadata['feature'])
+            return
         self._check_is_layer(metadata)
         page_size = min(self._max_page_size, metadata.get('maxRecordCount', 500))
 
