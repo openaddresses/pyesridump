@@ -2,10 +2,15 @@ import argparse
 import email.parser
 import json
 import logging
+import os
 import sys
 import urllib.parse
 
+import requests
+
 from esridump import EsriDumper
+from esridump.errors import EsriDownloadError
+from esridump.service import is_service_url, layer_filename, service_layers
 
 
 def _collect_headers(strings):
@@ -28,9 +33,12 @@ def _collect_params(strings):
 
 
 def _parse_args(args):
-    parser = argparse.ArgumentParser(description="Convert a single Esri feature service URL to GeoJSON")
-    parser.add_argument("url", help="Esri layer URL")
-    parser.add_argument("outfile", type=argparse.FileType('w'), help="Output file name (use - for stdout)")
+    parser = argparse.ArgumentParser(description="Convert an Esri layer, feature or service URL to GeoJSON")
+    parser.add_argument("url", help="Esri layer URL, or a MapServer or FeatureServer URL to dump every layer")
+    parser.add_argument(
+        "outfile",
+        help="Output file name (use - for stdout), or for a MapServer or FeatureServer URL, a directory to write one file per layer to",
+    )
     parser.add_argument("--proxy", help="Proxy string to send requests through ie: https://example.com/proxy.ashx?<SERVER>")
     parser.add_argument(
         "--jsonlines",
@@ -115,6 +123,13 @@ def _parse_args(args):
         default='geojson',
         help="The JSON output format of the feature data",
     )
+    parser.add_argument(
+        "--include-tables",
+        dest='include_tables',
+        action='store_true',
+        default=False,
+        help="When dumping a whole service, also dump its tables, which have no geometry",
+    )
 
     return parser.parse_args(args)
 
@@ -133,37 +148,75 @@ def main():
 
     requested_fields = args.fields.split(',') if args.fields else None
 
-    dumper = EsriDumper(
-        args.url,
-        extra_query_args=params,
-        extra_headers=headers,
-        fields=requested_fields,
-        request_geometry=args.request_geometry,
-        proxy=args.proxy,
-        timeout=args.timeout,
-        pause_seconds=args.pause_seconds,
-        requests_to_pause=args.requests_to_pause,
-        max_page_size=args.max_page_size,
-        parent_logger=logger,
-        paginate_oid=args.paginate_oid,
-        oid_density_limit=args.oid_density_limit,
-        output_format=args.output_format,
-    )
+    dumper_args = {
+        "extra_query_args": params,
+        "extra_headers": headers,
+        "fields": requested_fields,
+        "request_geometry": args.request_geometry,
+        "proxy": args.proxy,
+        "timeout": args.timeout,
+        "pause_seconds": args.pause_seconds,
+        "requests_to_pause": args.requests_to_pause,
+        "max_page_size": args.max_page_size,
+        "parent_logger": logger,
+        "paginate_oid": args.paginate_oid,
+        "oid_density_limit": args.oid_density_limit,
+        "output_format": args.output_format,
+    }
 
-    if args.jsonlines:
-        for feature in dumper:
-            args.outfile.write(json.dumps(feature))
-            args.outfile.write('\n')
+    if is_service_url(args.url):
+        _dump_service(args, dumper_args, logger)
+        return
+
+    dumper = EsriDumper(args.url, **dumper_args)
+    if args.outfile == '-':
+        _write_features(dumper, sys.stdout, args.jsonlines)
     else:
-        args.outfile.write('{"type":"FeatureCollection","features":[\n')
+        with open(args.outfile, 'w', encoding='utf-8') as outfile:
+            _write_features(dumper, outfile, args.jsonlines)
+
+
+def _write_features(features, outfile, jsonlines):
+    if jsonlines:
+        for feature in features:
+            outfile.write(json.dumps(feature))
+            outfile.write('\n')
+    else:
+        outfile.write('{"type":"FeatureCollection","features":[\n')
         try:
-            for i, feature in enumerate(dumper):
+            for i, feature in enumerate(features):
                 if i:
-                    args.outfile.write(',\n')
-                args.outfile.write(json.dumps(feature))
+                    outfile.write(',\n')
+                outfile.write(json.dumps(feature))
         finally:
-            args.outfile.write('\n')
-            args.outfile.write(']}')
+            outfile.write('\n')
+            outfile.write(']}')
+
+
+def _dump_service(args, dumper_args, logger):
+    single_file = os.path.splitext(args.outfile)[1].lower() in ('.geojson', '.geojsonl', '.json', '.jsonl')
+    if args.outfile == '-' or single_file or os.path.isfile(args.outfile):
+        sys.exit(f"{args.url} is a service, so give a directory to write one file per layer to, not {args.outfile}")
+
+    metadata = EsriDumper(args.url, **dumper_args).get_metadata()
+    layers = service_layers(metadata, args.url, include_tables=args.include_tables)
+    os.makedirs(args.outfile, exist_ok=True)
+    extension = '.geojsonl' if args.jsonlines else '.geojson'
+
+    failed = []
+    for layer in layers:
+        path = os.path.join(args.outfile, layer_filename(layer, extension))
+        logger.info("Dumping layer %s (%s) to %s", layer['id'], layer['name'], path)
+        try:
+            with open(path, 'w', encoding='utf-8') as outfile:
+                _write_features(EsriDumper(layer['url'], **dumper_args), outfile, args.jsonlines)
+        except (EsriDownloadError, requests.RequestException) as e:
+            logger.error("Could not dump layer %s (%s): %s", layer['id'], layer['name'], e)
+            failed.append(layer)
+
+    if failed:
+        names = ', '.join(f"{layer['id']} ({layer['name']})" for layer in failed)
+        sys.exit(f"Could not dump {len(failed)} of {len(layers)} layers: {names}")
 
 
 if __name__ == '__main__':

@@ -32,7 +32,13 @@ You can write to `stdout` by using the special output filename of `-` (a single 
 
 You can also pass in the `--jsonlines` option to write newline-separated (`\n`) lines of GeoJSON features, which you can then pipe into other applications.
 
-The URL must point to a single layer, ending in the layer's number (like `.../MapServer/13`), not to a whole `MapServer` or `FeatureServer`. Quote the URL if it contains characters your shell treats specially, such as `(`, `)` or `&`.
+To download every layer in a service, give the `MapServer` or `FeatureServer` URL and a directory. esridump writes one file per layer, named by the layer's ID and name, such as `1_electric-lines.geojson`. Group layers are skipped because their sublayers are written individually. Add `--include-tables` to also write the service's tables, which have no geometry. If a layer fails, esridump logs the error, continues with the rest, and lists the failed layers at the end.
+
+```bash
+esri2geojson https://example.com/arcgis/rest/services/Utilities/MapServer utilities/
+```
+
+The URL usually points to a single layer, ending in the layer's number (like `.../MapServer/13`). Quote the URL if it contains characters your shell treats specially, such as `(`, `)` or `&`.
 
 Run `esri2geojson --help` to see every option. Two of them are useful for most servers:
 
