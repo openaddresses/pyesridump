@@ -102,9 +102,8 @@ class TestReproject(unittest.TestCase):
         )
 
     def test_other_spatial_reference_without_pyproj(self):
-        with mock.patch.dict(sys.modules, {'pyproj': None}):
-            with self.assertRaises(EsriDownloadError) as e:
-                make_transformer({'wkid': 2264}, 4326)
+        with mock.patch.dict(sys.modules, {'pyproj': None}), self.assertRaises(EsriDownloadError) as e:
+            make_transformer({'wkid': 2264}, 4326)
 
         self.assertIn('esridump[proj]', str(e.exception))
 
