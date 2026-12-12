@@ -1,6 +1,6 @@
 [project]
 name = "esridump"
-version = "1.13.0"
+version = "1.14.0"
 description = "Dump geodata from ESRI endpoints to GeoJSON"
 readme = "README.md"
 license = "MIT"
@@ -39,14 +39,19 @@ build-backend = "hatchling.build"
 include = ["esridump", "tests", "README.md", "LICENSE"]
 
 [tool.bumpversion]
-current_version = "1.13.0"
+current_version = "1.14.0"
 commit = true
-tag = true
+tag = false
 
 [[tool.bumpversion.files]]
 filename = "pyproject.toml"
 search = 'version = "{current_version}"'
 replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "uv.lock"
+search = "name = \"esridump\"\nversion = \"{current_version}\""
+replace = "name = \"esridump\"\nversion = \"{new_version}\""
 
 [tool.ruff]
 line-length = 127
