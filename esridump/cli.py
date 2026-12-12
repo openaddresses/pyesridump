@@ -10,7 +10,7 @@ import requests
 
 from esridump import EsriDumper
 from esridump.errors import EsriDownloadError
-from esridump.service import is_service_url, layer_filename, service_layers
+from esridump.service import is_service_url, layer_filename, layer_from_url, service_layers, service_prefix
 
 
 def _collect_headers(strings):
@@ -33,11 +33,17 @@ def _collect_params(strings):
 
 
 def _parse_args(args):
-    parser = argparse.ArgumentParser(description="Convert an Esri layer, feature or service URL to GeoJSON")
-    parser.add_argument("url", help="Esri layer URL, or a MapServer or FeatureServer URL to dump every layer")
+    parser = argparse.ArgumentParser(description="Convert Esri layers to GeoJSON")
+    parser.add_argument(
+        "urls",
+        metavar="url",
+        nargs='+',
+        help="Esri layer URL, or a MapServer or FeatureServer URL to dump every layer. Give more than one to dump them all",
+    )
     parser.add_argument(
         "outfile",
-        help="Output file name (use - for stdout), or for a MapServer or FeatureServer URL, a directory to write one file per layer to",
+        help="Output file name (use - for stdout), or for several URLs or a MapServer or FeatureServer URL, "
+        "a directory to write one file per layer to",
     )
     parser.add_argument("--proxy", help="Proxy string to send requests through ie: https://example.com/proxy.ashx?<SERVER>")
     parser.add_argument(
@@ -164,11 +170,11 @@ def main():
         "output_format": args.output_format,
     }
 
-    if is_service_url(args.url):
-        _dump_service(args, dumper_args, logger)
+    if len(args.urls) > 1 or is_service_url(args.urls[0]):
+        _dump_layers(args, dumper_args, logger)
         return
 
-    dumper = EsriDumper(args.url, **dumper_args)
+    dumper = EsriDumper(args.urls[0], **dumper_args)
     if args.outfile == '-':
         _write_features(dumper, sys.stdout, args.jsonlines)
     else:
@@ -193,30 +199,55 @@ def _write_features(features, outfile, jsonlines):
             outfile.write(']}')
 
 
-def _dump_service(args, dumper_args, logger):
+def _find_layers(args, dumper_args, logger):
+    layers = []
+    unreadable = []
+    for url in args.urls:
+        try:
+            metadata = EsriDumper(url, **dumper_args).get_metadata()
+        except (EsriDownloadError, requests.RequestException) as e:
+            logger.error("Could not read %s: %s", url, e)
+            unreadable.append(url)
+            continue
+
+        if is_service_url(url):
+            found = service_layers(metadata, url, include_tables=args.include_tables)
+        else:
+            found = [layer_from_url(metadata, url)]
+
+        prefix = service_prefix(url) if len(args.urls) > 1 else None
+        for layer in found:
+            if layer['url'] not in {existing['url'] for existing in layers}:
+                layers.append({**layer, 'prefix': prefix})
+
+    return layers, unreadable
+
+
+def _dump_layers(args, dumper_args, logger):
     single_file = os.path.splitext(args.outfile)[1].lower() in ('.geojson', '.geojsonl', '.json', '.jsonl')
     if args.outfile == '-' or single_file or os.path.isfile(args.outfile):
-        sys.exit(f"{args.url} is a service, so give a directory to write one file per layer to, not {args.outfile}")
+        if len(args.urls) > 1:
+            sys.exit(f"Several URLs need a directory to write one file per layer to, not {args.outfile}")
+        sys.exit(f"{args.urls[0]} is a service, so give a directory to write one file per layer to, not {args.outfile}")
 
-    metadata = EsriDumper(args.url, **dumper_args).get_metadata()
-    layers = service_layers(metadata, args.url, include_tables=args.include_tables)
+    layers, unreadable = _find_layers(args, dumper_args, logger)
+    failed = list(unreadable)
     os.makedirs(args.outfile, exist_ok=True)
     extension = '.geojsonl' if args.jsonlines else '.geojson'
 
-    failed = []
     for layer in layers:
-        path = os.path.join(args.outfile, layer_filename(layer, extension))
+        path = os.path.join(args.outfile, layer_filename(layer, extension, layer['prefix']))
         logger.info("Dumping layer %s (%s) to %s", layer['id'], layer['name'], path)
         try:
             with open(path, 'w', encoding='utf-8') as outfile:
                 _write_features(EsriDumper(layer['url'], **dumper_args), outfile, args.jsonlines)
         except (EsriDownloadError, requests.RequestException) as e:
             logger.error("Could not dump layer %s (%s): %s", layer['id'], layer['name'], e)
-            failed.append(layer)
+            failed.append(f"{layer['id']} ({layer['name']})")
 
     if failed:
-        names = ', '.join(f"{layer['id']} ({layer['name']})" for layer in failed)
-        sys.exit(f"Could not dump {len(failed)} of {len(layers)} layers: {names}")
+        total = len(layers) + len(unreadable)
+        sys.exit(f"Could not dump {len(failed)} of {total} layers: {', '.join(failed)}")
 
 
 if __name__ == '__main__':

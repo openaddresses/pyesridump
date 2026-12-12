@@ -51,7 +51,7 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
         self.mock_parseargs = self.patcher.start()
         self.mock_outfile = mock.MagicMock()
         self.parse_return = mock.MagicMock()
-        self.parse_return.url = 'http://example.com'
+        self.parse_return.urls = ['http://example.com']
         self.parse_return.outfile = '-'
         self.stdout_patcher = mock.patch('sys.stdout', self.mock_outfile)
         self.stdout_patcher.start()

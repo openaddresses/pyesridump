@@ -38,6 +38,15 @@ To download every layer in a service, give the `MapServer` or `FeatureServer` UR
 esri2geojson https://example.com/arcgis/rest/services/Utilities/MapServer utilities/
 ```
 
+To download several layers, give each URL, then a directory. You can mix layer and service URLs. When there's more than one URL, each file name starts with its service's name, such as `utilities-mapserver_1_electric-lines.geojson`, so layers from different services don't overwrite each other.
+
+```bash
+esri2geojson \
+  https://example.com/arcgis/rest/services/Utilities/MapServer/1 \
+  https://example.com/arcgis/rest/services/Roads/FeatureServer/0 \
+  layers/
+```
+
 The URL usually points to a single layer, ending in the layer's number (like `.../MapServer/13`). Quote the URL if it contains characters your shell treats specially, such as `(`, `)` or `&`.
 
 Run `esri2geojson --help` to see every option. Two of them are useful for most servers:

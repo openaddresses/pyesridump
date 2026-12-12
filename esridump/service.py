@@ -1,14 +1,24 @@
 import re
+from urllib.parse import urlparse
 
 SERVICE_URL = re.compile(r'/(MapServer|FeatureServer)/?$', re.IGNORECASE)
+SERVICE_NAME = re.compile(r'/([^/]+)/(MapServer|FeatureServer)(?:/\d+)?/?$', re.IGNORECASE)
+
+
+def _base_url(url):
+    return url.split('?', 1)[0].rstrip('/')
+
+
+def _slug(text):
+    return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')
 
 
 def is_service_url(url):
-    return bool(SERVICE_URL.search(url.split('?', 1)[0]))
+    return bool(SERVICE_URL.search(_base_url(url)))
 
 
 def service_layers(metadata, service_url, include_tables=False):
-    base_url = service_url.split('?', 1)[0].rstrip('/')
+    base_url = _base_url(service_url)
     entries = list(metadata.get('layers') or [])
     if include_tables:
         entries += metadata.get('tables') or []
@@ -20,6 +30,18 @@ def service_layers(metadata, service_url, include_tables=False):
     ]
 
 
-def layer_filename(layer, extension):
-    slug = re.sub(r'[^a-z0-9]+', '-', layer['name'].lower()).strip('-')
-    return f'{layer["id"]}_{slug}{extension}' if slug else f'{layer["id"]}{extension}'
+def layer_from_url(metadata, layer_url):
+    layer_id = metadata.get('id', _base_url(layer_url).rsplit('/', 1)[-1])
+    return {'id': layer_id, 'name': metadata.get('name') or str(layer_id), 'url': layer_url}
+
+
+def service_prefix(url):
+    match = SERVICE_NAME.search(_base_url(url))
+    if match:
+        return _slug(f'{match.group(1)}-{match.group(2)}')
+    return _slug(urlparse(url).netloc)
+
+
+def layer_filename(layer, extension, prefix=None):
+    parts = [prefix, str(layer['id']), _slug(layer['name'])]
+    return '_'.join(part for part in parts if part) + extension
