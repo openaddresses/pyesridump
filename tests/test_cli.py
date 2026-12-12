@@ -7,6 +7,7 @@ import unittest
 
 import esridump.cli
 from esridump.errors import EsriDownloadError
+from esridump.cli import _parse_args as real_parse_args
 
 class TestEsriDumpCommandlineHelpers(unittest.TestCase):
     def test_collect_headers(self):
@@ -66,6 +67,8 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
         self.parse_return.headers = []
         self.parse_return.params = []
         self.parse_return.proxy = None
+        self.parse_return.pause_seconds = 10
+        self.parse_return.requests_to_pause = 5
         self.parse_return.output_format = 'geojson'
         self.parse_return.oid_density_limit = 1.25
         self.mock_parseargs.return_value = self.parse_return
@@ -127,3 +130,21 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
             '{"type": "Feature", "properties": {"OBJECTID": 1}, "geometry": null}\n]}',
             written)
 
+    def test_cli_pause_options(self):
+        parsed = real_parse_args(['http://example.com', '-', '--pause-seconds', '0.5', '--requests-to-pause', '20'])
+        self.assertEqual(0.5, parsed.pause_seconds)
+        self.assertEqual(20, parsed.requests_to_pause)
+
+        defaults = real_parse_args(['http://example.com', '-'])
+        self.assertEqual(10, defaults.pause_seconds)
+        self.assertEqual(5, defaults.requests_to_pause)
+
+    def test_cli_passes_pause_options_to_dumper(self):
+        self.parse_return.pause_seconds = 0.5
+        self.parse_return.requests_to_pause = 20
+
+        with mock.patch('esridump.cli.EsriDumper', return_value=iter([])) as dumper:
+            esridump.cli.main()
+
+        self.assertEqual(0.5, dumper.call_args.kwargs['pause_seconds'])
+        self.assertEqual(20, dumper.call_args.kwargs['requests_to_pause'])
