@@ -300,15 +300,15 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "requests" }]
+requires-dist = [{ name = "requests", specifier = ">=2.34.2" }]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "autopep8" },
-    { name = "bump-my-version" },
-    { name = "flake8" },
-    { name = "pytest" },
-    { name = "responses" },
+    { name = "autopep8", specifier = ">=2.3.2" },
+    { name = "bump-my-version", specifier = ">=1.8.7" },
+    { name = "flake8", specifier = ">=7.4.1" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "responses", specifier = ">=0.26.3" },
 ]
 
 [[package]]
