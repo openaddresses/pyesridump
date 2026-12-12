@@ -146,7 +146,7 @@ class EsriDumper(object):
                                )
             return False
 
-        return data.get('error') and data['error']['message'] != "Failed to execute query."
+        return not data.get('error')
 
     def get_metadata(self):
         query_args = self._build_query_args({

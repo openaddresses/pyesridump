@@ -581,3 +581,36 @@ class TestEsriDownload(unittest.TestCase):
         list(EsriDumper(self.fake_url, pause_seconds=0))
 
         self.assertTrue(all('resultOffset' in b for b in self._page_bodies()))
+
+    def _add_paginated_layer_with_field_check(self, check_response):
+        self.responses.add(
+            method='GET',
+            url=re.compile(r'.*/\?f=json.*'),
+            json={'maxRecordCount': 1000, 'supportsPagination': True, 'fields': []},
+            match_querystring=True,
+        )
+        self.responses.add(
+            method='GET',
+            url=re.compile('.*returnCountOnly=true.*'),
+            json={'count': 10},
+            match_querystring=True,
+        )
+        self.responses.add(method='POST', url=re.compile('.*query.*'), json=check_response)
+        self.responses.add(method='POST', url=re.compile('.*query.*'), json={'features': []})
+
+    def test_pagination_keeps_requested_fields(self):
+        self._add_paginated_layer_with_field_check({'features': [{'attributes': {'OBJECTID': 1}}]})
+
+        list(EsriDumper(self.fake_url, fields=['OBJECTID', 'ADDRESS'], pause_seconds=0))
+
+        page = self.responses.calls[-1].request.body
+        self.assertIn('outFields=OBJECTID%2CADDRESS', page)
+
+    def test_pagination_drops_fields_the_server_cant_handle(self):
+        self._add_paginated_layer_with_field_check(
+            {'error': {'code': 400, 'message': 'Failed to execute query.'}})
+
+        list(EsriDumper(self.fake_url, fields=['OBJECTID', 'ADDRESS'], pause_seconds=0))
+
+        page = self.responses.calls[-1].request.body
+        self.assertIn('outFields=%2A', page)
