@@ -1,8 +1,9 @@
-from itertools import tee
 import math
+from itertools import tee
+
 
 def esri2geojson(esrijson_feature):
-    response = dict(type="Feature", geometry=None, properties=None)
+    response = {"type": "Feature", "geometry": None, "properties": None}
 
     geojson_geometry = convert_esri_geometry(esrijson_feature.get('geometry'))
     if geojson_geometry:

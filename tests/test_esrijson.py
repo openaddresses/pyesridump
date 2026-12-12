@@ -2,6 +2,7 @@ import unittest
 
 from esridump import esri2geojson
 
+
 class TestEsriJsonToGeoJson(unittest.TestCase):
     def setUp(self):
         self.maxDiff = None

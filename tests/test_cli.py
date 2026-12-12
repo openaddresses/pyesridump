@@ -1,13 +1,15 @@
 import logging
-from unittest import mock
 import os
 import re
-import responses
 import unittest
+from unittest import mock
+
+import responses
 
 import esridump.cli
-from esridump.errors import EsriDownloadError
 from esridump.cli import _parse_args as real_parse_args
+from esridump.errors import EsriDownloadError
+
 
 class TestEsriDumpCommandlineHelpers(unittest.TestCase):
     def test_collect_headers(self):
@@ -120,9 +122,8 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
             yield {'type': 'Feature', 'properties': {'OBJECTID': 1}, 'geometry': None}
             raise EsriDownloadError('Timeout when connecting to URL')
 
-        with mock.patch('esridump.cli.EsriDumper', return_value=failing_dump()):
-            with self.assertRaises(EsriDownloadError):
-                esridump.cli.main()
+        with mock.patch('esridump.cli.EsriDumper', return_value=failing_dump()), self.assertRaises(EsriDownloadError):
+            esridump.cli.main()
 
         written = ''.join(c.args[0] for c in self.mock_outfile.write.call_args_list)
         self.assertEqual(

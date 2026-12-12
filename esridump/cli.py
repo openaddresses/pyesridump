@@ -1,11 +1,12 @@
 import argparse
 import email.parser
-import urllib.parse
-import logging
 import json
+import logging
 import sys
+import urllib.parse
 
 from esridump import EsriDumper
+
 
 def _collect_headers(strings):
     headers = {}

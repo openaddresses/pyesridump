@@ -1,10 +1,19 @@
 import os
-import responses
-import unittest
 import re
+import unittest
+
+import responses
 
 from esridump.dumper import EsriDumper
 from esridump.errors import EsriDownloadError
+
+OFFSET_AND_STATS_METADATA = {
+    'maxRecordCount': 1000,
+    'supportsPagination': True,
+    'supportsStatistics': True,
+    'objectIdField': 'OBJECTID',
+    'fields': [{'name': 'OBJECTID', 'type': 'esriFieldTypeOID'}],
+}
 
 
 class TestEsriDownload(unittest.TestCase):
@@ -290,11 +299,10 @@ class TestEsriDownload(unittest.TestCase):
             'us-mo-columbia/us-mo-columbia-ids-only.json',
             method='GET',
         )
-        import socket
         self.responses.add(
             method='POST',
             url=re.compile('.*query.*'),
-            body=socket.timeout(),
+            body=TimeoutError(),
         )
 
         dump = EsriDumper(self.fake_url)
@@ -513,19 +521,11 @@ class TestEsriDownload(unittest.TestCase):
         self.assertIn('is a group layer', str(e.exception))
         self.assertIn('http://example.com/arcgis/rest/services/Base/MapServer/2 (Lots)', str(e.exception))
 
-    OFFSET_AND_STATS_METADATA = {
-        'maxRecordCount': 1000,
-        'supportsPagination': True,
-        'supportsStatistics': True,
-        'objectIdField': 'OBJECTID',
-        'fields': [{'name': 'OBJECTID', 'type': 'esriFieldTypeOID'}],
-    }
-
     def _add_layer(self, row_count, oid_min=None, oid_max=None, pages=0, metadata=None):
         self.responses.add(
             method='GET',
             url=re.compile(r'.*/\?f=json.*'),
-            json=metadata or self.OFFSET_AND_STATS_METADATA,
+            json=metadata or OFFSET_AND_STATS_METADATA,
             match_querystring=True,
         )
         self.responses.add(
@@ -606,7 +606,7 @@ class TestEsriDownload(unittest.TestCase):
         self.assertFalse(any('outStatistics' in c.request.url for c in self.responses.calls))
 
     def test_no_statistics_keeps_result_offset(self):
-        metadata = dict(self.OFFSET_AND_STATS_METADATA, supportsStatistics=False)
+        metadata = dict(OFFSET_AND_STATS_METADATA, supportsStatistics=False)
         self._add_layer(2500, pages=3, metadata=metadata)
 
         list(EsriDumper(self.fake_url, pause_seconds=0))

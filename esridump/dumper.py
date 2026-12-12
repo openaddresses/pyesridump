@@ -1,15 +1,15 @@
-import logging
-import requests
 import json
-import socket
+import logging
 import time
 from urllib.parse import urlencode
 
-from esridump import esri2geojson
+import requests
+
 from esridump.errors import EsriDownloadError
+from esridump.esri2geojson import esri2geojson
 
 
-class EsriDumper(object):
+class EsriDumper:
     def __init__(self, url, parent_logger=None,
                  extra_query_args=None, extra_headers=None,
                  timeout=None, fields=None, request_geometry=True,
@@ -80,10 +80,7 @@ class EsriDumper(object):
         if override_where and requested_where and requested_where != '1=1':
             # AND the where args together if the user is trying to override
             # the where param and we're trying to get 'all the rows'
-            override_args['where'] = '({}) AND ({})'.format(
-                requested_where,
-                override_where,
-            )
+            override_args['where'] = f'({requested_where}) AND ({override_where})'
 
         complete_args.update(override_args)
 
@@ -97,20 +94,12 @@ class EsriDumper(object):
 
     def _handle_esri_errors(self, response, error_message):
         if response.status_code != 200:
-            raise EsriDownloadError('{}: {} HTTP {} {}'.format(
-                response.request.url,
-                error_message,
-                response.status_code,
-                response.text,
-            ))
+            raise EsriDownloadError(f'{response.request.url}: {error_message} HTTP {response.status_code} {response.text}')
 
         try:
             data = response.json()
         except:
-            self._logger.error("Could not parse response from {} as JSON:\n\n{}".format(
-                response.request.url,
-                response.text,
-            ))
+            self._logger.error(f"Could not parse response from {response.request.url} as JSON:\n\n{response.text}")
             raise
 
         error = data.get('error')
@@ -139,7 +128,7 @@ class EsriDumper(object):
 
         try:
             data = response.json()
-        except:
+        except ValueError:
             self._logger.error("Could not parse response from pagination check %s as JSON:\n\n%s",
                                response.request.url,
                                response.text,
@@ -218,10 +207,10 @@ class EsriDumper(object):
             'f': 'json',
             'outFields': '',
             'outStatistics': json.dumps([
-                dict(statisticType='min', onStatisticField=oid_field_name,
-                     outStatisticFieldName='THE_MIN'),
-                dict(statisticType='max', onStatisticField=oid_field_name,
-                     outStatisticFieldName='THE_MAX'),
+                {'statisticType': 'min', 'onStatisticField': oid_field_name,
+                     'outStatisticFieldName': 'THE_MIN'},
+                {'statisticType': 'max', 'onStatisticField': oid_field_name,
+                     'outStatisticFieldName': 'THE_MAX'},
             ], separators=(',', ':'))
         })
         headers = self._build_headers()
@@ -241,19 +230,14 @@ class EsriDumper(object):
             'f': 'json',
             'outFields': '*',
             'outStatistics': json.dumps([
-                dict(statisticType='min', onStatisticField=oid_field_name,
-                     outStatisticFieldName='THE_MIN'),
-                dict(statisticType='max', onStatisticField=oid_field_name,
-                     outStatisticFieldName='THE_MAX'),
+                {'statisticType': 'min', 'onStatisticField': oid_field_name,
+                     'outStatisticFieldName': 'THE_MIN'},
+                {'statisticType': 'max', 'onStatisticField': oid_field_name,
+                     'outStatisticFieldName': 'THE_MAX'},
             ], separators=(',', ':'))
         })
         query_args = self._build_query_args({
-            'where': '{} = {} OR {} = {}'.format(
-                oid_field_name,
-                min_value,
-                oid_field_name,
-                max_value
-            ),
+            'where': f'{oid_field_name} = {min_value} OR {oid_field_name} = {max_value}',
             'returnIdsOnly': 'true',
             'f': 'json',
         })
@@ -331,30 +315,30 @@ class EsriDumper(object):
         half_width = (envelope['xmax'] - envelope['xmin']) / 2.0
         half_height = (envelope['ymax'] - envelope['ymin']) / 2.0
         return [
-            dict(
-                xmin=envelope['xmin'],
-                ymin=envelope['ymin'],
-                xmax=envelope['xmin'] + half_width,
-                ymax=envelope['ymin'] + half_height,
-            ),
-            dict(
-                xmax=envelope['xmin'] + half_width,
-                ymin=envelope['ymin'],
-                xmin=envelope['xmax'],
-                ymax=envelope['ymin'] + half_height,
-            ),
-            dict(
-                xmin=envelope['xmin'],
-                ymax=envelope['ymin'] + half_height,
-                xmax=envelope['xmin'] + half_width,
-                ymin=envelope['ymax'],
-            ),
-            dict(
-                xmax=envelope['xmin'] + half_width,
-                ymax=envelope['ymin'] + half_height,
-                xmin=envelope['xmax'],
-                ymin=envelope['ymax'],
-            ),
+            {
+                'xmin': envelope['xmin'],
+                'ymin': envelope['ymin'],
+                'xmax': envelope['xmin'] + half_width,
+                'ymax': envelope['ymin'] + half_height,
+            },
+            {
+                'xmax': envelope['xmin'] + half_width,
+                'ymin': envelope['ymin'],
+                'xmin': envelope['xmax'],
+                'ymax': envelope['ymin'] + half_height,
+            },
+            {
+                'xmin': envelope['xmin'],
+                'ymax': envelope['ymin'] + half_height,
+                'xmax': envelope['xmin'] + half_width,
+                'ymin': envelope['ymax'],
+            },
+            {
+                'xmax': envelope['xmin'] + half_width,
+                'ymax': envelope['ymin'] + half_height,
+                'xmin': envelope['xmax'],
+                'ymin': envelope['ymax'],
+            },
         ]
 
     def _scrape_an_envelope(self, envelope, outSR, max_records):
@@ -379,7 +363,6 @@ class EsriDumper(object):
         self._check_is_layer(metadata)
         page_size = min(self._max_page_size,
                         metadata.get('maxRecordCount', 500))
-        geometry_type = metadata.get('geometryType')
 
         row_count = None
 
@@ -451,12 +434,7 @@ class EsriDumper(object):
                     for page_min in range(oid_min - 1, oid_max, page_size):
                         page_max = min(page_min + page_size, oid_max)
                         query_args = self._build_query_args({
-                            'where': '{} > {} AND {} <= {}'.format(
-                                oid_field_name,
-                                page_min,
-                                oid_field_name,
-                                page_max,
-                            ),
+                            'where': f'{oid_field_name} > {page_min} AND {oid_field_name} <= {page_max}',
                             'geometryPrecision': self._precision,
                             'returnGeometry': self._request_geometry,
                             'outSR': self._outSR,
@@ -465,7 +443,7 @@ class EsriDumper(object):
                         })
                         page_args.append(query_args)
                     self._logger.info(
-                        "Built {} requests using OID where clause method".format(len(page_args)))
+                        f"Built {len(page_args)} requests using OID where clause method")
 
                     # If we reach this point we don't need to fall through to enumerating all object IDs
                     # because the statistics method worked
@@ -487,12 +465,7 @@ class EsriDumper(object):
                         page_min = oid_chunk[0]
                         page_max = oid_chunk[-1]
                         query_args = self._build_query_args({
-                            'where': '{} >= {} AND {} <= {}'.format(
-                                oid_field_name,
-                                page_min,
-                                oid_field_name,
-                                page_max,
-                            ),
+                            'where': f'{oid_field_name} >= {page_min} AND {oid_field_name} <= {page_max}',
                             'geometryPrecision': self._precision,
                             'returnGeometry': self._request_geometry,
                             'outSR': self._outSR,
@@ -542,7 +515,7 @@ class EsriDumper(object):
                     download_exception = None
                     # get out of retry loop, as the request succeeded
                     break
-                except socket.timeout as e:
+                except TimeoutError as e:
                     raise EsriDownloadError(
                         "Timeout when connecting to URL", e)
                 except ValueError as e:
@@ -552,7 +525,7 @@ class EsriDumper(object):
                         "Could not connect to URL", e)
                     # increase the pause time every retry, to increase the probability of fetching data successfully
                     time.sleep(self._pause_seconds * (retry + 1))
-                    self._logger.info("retry pause {0}".format(retry))
+                    self._logger.info(f"retry pause {retry}")
 
             if download_exception:
                 raise download_exception
