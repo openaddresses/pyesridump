@@ -12,6 +12,12 @@ source esridump/bin/activate
 pip install esridump
 ```
 
+Or, with [uv](https://docs.astral.sh/uv/):
+
+```
+uv tool install esridump
+```
+
 ## Usage
 
 ### Command line
@@ -77,17 +83,17 @@ git clone git@github.com:openaddresses/pyesridump.git # replace with your fork
 cd pyesridump
 ```
 
-We use Pipenv to manage dependencies for development. Make sure you have [Pipenv installed](https://docs.pipenv.org/en/latest/install/) and then install the dependencies for development:
+We use [uv](https://docs.astral.sh/uv/) to manage dependencies for development. Make sure you have [uv installed](https://docs.astral.sh/uv/getting-started/installation/) and then install the dependencies for development:
 
 ```
-pipenv install --dev
-pipenv shell
+uv sync
 ```
 
-Your changes to the code will be reflected when you run the `esri2geojson` command from within the virtual environment. You can also run (and add) tests to check that your changes didn't break anything:
+Use `uv run` to run the `esri2geojson` command with your changes, and to run (and add) tests to check that your changes didn't break anything:
 
 ```
-pytest
+uv run esri2geojson https://example.com/arcgis/rest/services/Layer/MapServer/0 output.geojson
+uv run pytest
 ```
 
 ## See Also

@@ -1,0 +1,42 @@
+[project]
+name = "esridump"
+version = "1.13.0"
+description = "Dump geodata from ESRI endpoints to GeoJSON"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Ian Dees", email = "ian.dees@gmail.com" }]
+requires-python = ">=3.10"
+dependencies = ["requests"]
+
+[project.urls]
+Homepage = "https://github.com/openaddresses/pyesridump"
+
+[project.scripts]
+esri2geojson = "esridump.cli:main"
+
+[dependency-groups]
+dev = [
+    "autopep8",
+    "bump-my-version",
+    "flake8",
+    "pytest",
+    "responses",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+include = ["esridump", "tests", "README.md", "LICENSE"]
+
+[tool.bumpversion]
+current_version = "1.13.0"
+commit = true
+tag = true
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
