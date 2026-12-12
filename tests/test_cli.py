@@ -6,6 +6,7 @@ import responses
 import unittest
 
 import esridump.cli
+from esridump.errors import EsriDownloadError
 
 class TestEsriDumpCommandlineHelpers(unittest.TestCase):
     def test_collect_headers(self):
@@ -110,3 +111,19 @@ class TestEsriDumpCommandlineMain(unittest.TestCase):
         self.assertIn('where=foo%3Dbar', self.responses.calls[2].request.url)
         self.assertIn('where=%28OBJECTID+%3E%3D+70193+AND+OBJECTID+%3C%3D+70307%29+AND+%28foo%3Dbar%29', self.responses.calls[3].request.body)
         self.assertEqual(self.mock_outfile.write.call_count, 14)
+
+    def test_cli_closes_feature_collection_on_error(self):
+        def failing_dump():
+            yield {'type': 'Feature', 'properties': {'OBJECTID': 1}, 'geometry': None}
+            raise EsriDownloadError('Timeout when connecting to URL')
+
+        with mock.patch('esridump.cli.EsriDumper', return_value=failing_dump()):
+            with self.assertRaises(EsriDownloadError):
+                esridump.cli.main()
+
+        written = ''.join(c.args[0] for c in self.mock_outfile.write.call_args_list)
+        self.assertEqual(
+            '{"type":"FeatureCollection","features":[\n'
+            '{"type": "Feature", "properties": {"OBJECTID": 1}, "geometry": null}\n]}',
+            written)
+
