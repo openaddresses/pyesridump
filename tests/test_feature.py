@@ -76,6 +76,7 @@ class TestSingleFeature(unittest.TestCase):
 
         lon, lat = features[0]['geometry']['paths'][0][0]
         self.assertAlmostEqual(-97.119162, lon, places=5)
+        self.assertAlmostEqual(41.250416, lat, places=5)
         self.assertEqual(117, features[0]['attributes']['OBJECTID'])
 
     def test_feature_url_without_spatial_reference(self):
